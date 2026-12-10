@@ -47,13 +47,18 @@ pub enum VerifyError {
 pub fn verify(puzzle: &Puzzle, prog: &[Instr]) -> Result<Vec<u64>, VerifyError> {
     let mut regs = puzzle.init.clone();
     if regs.len() > puzzle.max_registers {
-        return Err(VerifyError::RegisterCap { cap: puzzle.max_registers });
+        return Err(VerifyError::RegisterCap {
+            cap: puzzle.max_registers,
+        });
     }
     let mut seen: HashSet<u64> = regs.iter().copied().collect();
     for (step, ins) in prog.iter().enumerate() {
         let _ = step;
         if ins.a >= regs.len() || ins.b >= regs.len() {
-            return Err(VerifyError::RegisterOutOfRange { idx: ins.a.max(ins.b), have: regs.len() });
+            return Err(VerifyError::RegisterOutOfRange {
+                idx: ins.a.max(ins.b),
+                have: regs.len(),
+            });
         }
         let (x, y) = (regs[ins.a], regs[ins.b]);
         let v = match ins.op {
@@ -64,12 +69,18 @@ pub fn verify(puzzle: &Puzzle, prog: &[Instr]) -> Result<Vec<u64>, VerifyError> 
             Op::Div if y != 0 && x % y == 0 => Some(x / y),
             Op::Div => return Err(VerifyError::InexactDivision),
         };
-        let v = v.ok_or(VerifyError::Overflow { limit: puzzle.value_limit })?;
+        let v = v.ok_or(VerifyError::Overflow {
+            limit: puzzle.value_limit,
+        })?;
         if v > puzzle.value_limit {
-            return Err(VerifyError::Overflow { limit: puzzle.value_limit });
+            return Err(VerifyError::Overflow {
+                limit: puzzle.value_limit,
+            });
         }
         if regs.len() >= puzzle.max_registers && !seen.contains(&v) {
-            return Err(VerifyError::RegisterCap { cap: puzzle.max_registers });
+            return Err(VerifyError::RegisterCap {
+                cap: puzzle.max_registers,
+            });
         }
         regs.push(v);
         seen.insert(v);
@@ -105,23 +116,58 @@ mod tests {
     #[test]
     fn happy_path() {
         let prog = vec![
-            Instr { a: 0, b: 1, op: Op::Add },      // 5
-            Instr { a: 2, b: 2, op: Op::Add },      // 10
-            Instr { a: 1, b: 3, op: Op::Mul },      // 30? -> regs: 2,3,5,10,30
-            Instr { a: 3, b: 1, op: Op::Mul },      // 30
-            Instr { a: 4, b: 4, op: Op::Mul },      // 900
+            Instr {
+                a: 0,
+                b: 1,
+                op: Op::Add,
+            }, // 5
+            Instr {
+                a: 2,
+                b: 2,
+                op: Op::Add,
+            }, // 10
+            Instr {
+                a: 1,
+                b: 3,
+                op: Op::Mul,
+            }, // 30? -> regs: 2,3,5,10,30
+            Instr {
+                a: 3,
+                b: 1,
+                op: Op::Mul,
+            }, // 30
+            Instr {
+                a: 4,
+                b: 4,
+                op: Op::Mul,
+            }, // 900
         ];
         // targets 12 and 72 not produced -> must fail
-        assert!(matches!(verify(&puzzle(), &prog), Err(VerifyError::MissingTargets { .. })));
+        assert!(matches!(
+            verify(&puzzle(), &prog),
+            Err(VerifyError::MissingTargets { .. })
+        ));
     }
 
     #[test]
     fn exact_targets_pass() {
         // 12 = 2*3+2*3? -> 6, then 12 = 6+6; 72 = 12*6
         let prog = vec![
-            Instr { a: 0, b: 1, op: Op::Mul }, // 6
-            Instr { a: 2, b: 2, op: Op::Add }, // 12
-            Instr { a: 3, b: 2, op: Op::Mul }, // 72
+            Instr {
+                a: 0,
+                b: 1,
+                op: Op::Mul,
+            }, // 6
+            Instr {
+                a: 2,
+                b: 2,
+                op: Op::Add,
+            }, // 12
+            Instr {
+                a: 3,
+                b: 2,
+                op: Op::Mul,
+            }, // 72
         ];
         let regs = verify(&puzzle(), &prog).unwrap();
         assert_eq!(&regs[2..], &[6, 12, 72]);
@@ -129,13 +175,21 @@ mod tests {
 
     #[test]
     fn inexact_division_rejected() {
-        let prog = vec![Instr { a: 1, b: 0, op: Op::Div }]; // 3/2
+        let prog = vec![Instr {
+            a: 1,
+            b: 0,
+            op: Op::Div,
+        }]; // 3/2
         assert_eq!(verify(&puzzle(), &prog), Err(VerifyError::InexactDivision));
     }
 
     #[test]
     fn negative_result_rejected() {
-        let prog = vec![Instr { a: 0, b: 1, op: Op::Sub }]; // 2-3
+        let prog = vec![Instr {
+            a: 0,
+            b: 1,
+            op: Op::Sub,
+        }]; // 2-3
         assert_eq!(verify(&puzzle(), &prog), Err(VerifyError::NegativeResult));
     }
 }
